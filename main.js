@@ -4,11 +4,19 @@ const icon = id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 // Cached copies of the original HTML still use separate files.
 const artSrc = file => window.quizArt ? window.quizArt[file] : 'art/'+file;
 const avatar = id=>'<img alt="" class="avatar" src="'+artSrc((id===7?'p7':'cast'+id)+'.webp')+'">';
-document.body.classList.remove('loading');
 $('#start span').textContent='开始测试';
 for (const button of document.querySelectorAll('button[disabled]')) button.disabled=false;
-const main=$('#main'), home=main.innerHTML, dialog=$('#modal'), sound=$('#sound');
-const quizUrl='https://tongwang-maker.github.io/-WCR/';
+const main=$('#main'), dialog=$('#modal'), sound=$('#sound');
+let home=main.innerHTML;
+function upgradeCover(src){
+ const img=new Image();
+ img.onload=()=>{
+  window.quizArt['cover.jpg']=src;
+  const hero=$('.hero');
+  if(hero){hero.src=src;home=main.innerHTML}
+ };
+ img.src=src;
+}
 let picks=[], step=0, busy=false, hideToast;
 const reduced=window.matchMedia('(prefers-reduced-motion:reduce)');
 const preferenceKey='wolf-s4-session-v1';
@@ -65,7 +73,10 @@ function render(screen,html){
  const heading=main.querySelector('[tabindex="-1"]');
  if(heading) heading.focus({preventScroll:true});
  try{
- if(screen==='home')sessionStorage.removeItem(preferenceKey);
+ if(screen==='home'){
+  if($('.hero'))$('.hero').src=artSrc('cover.jpg');
+  sessionStorage.removeItem(preferenceKey);
+ }
  else sessionStorage.setItem(preferenceKey,JSON.stringify({screen,step,picks}));
  }catch{}
 }
@@ -111,23 +122,12 @@ function result(){
  <div class="moment"><span>你的名场面 · ${r.chapter}</span><p>${r.highlight}</p></div>
  <div class="mate">${avatar(p.buddy)}<span>最佳搭子</span><strong>${people[p.buddy].name}</strong><button class="why">查看锦囊</button></div>
  </article>
- <div class="actions"><button class="gold" id="poster">${icon('save')}保存人格卡</button><button class="light" id="copy">${icon('link')}复制链接</button></div>
+ <div class="actions"><button class="gold" id="poster">${icon('save')}保存人格卡</button></div>
  <button id="again" class="ghost">${icon('replay')}再测一次</button>
  <p class="note">粉丝自制 · 仅供娱乐</p></div></section>`);
  $('#again').onclick=start;
  $('.why').onclick=()=>profile(r.id,false);
  $('#poster').onclick=()=>poster(r);
- $('#copy').onclick=copy;
-}
-async function copy(){
- try{
-  await navigator.clipboard.writeText(quizUrl);
- }catch{
-  const input=document.createElement('textarea');input.value=quizUrl;input.readOnly=true;document.body.append(input);input.select();input.setSelectionRange(0,9999);
-  let ok=false;try{ok=document.execCommand('copy')}catch{}input.remove();
-  if(!ok){popup('复制测试链接','<p>长按下方链接复制，发给朋友一起测。</p><input id="manual" value="'+quizUrl+'" readonly>');$('#manual').select();return}
- }
- notify('已复制测试链接，发给朋友一起玩吧！');
 }
 function popup(title,html,extra=''){
  dialog.className=extra;
@@ -186,7 +186,7 @@ async function poster(r){
  if(button.disabled)return;
  button.disabled=true;
  try{
-  const [scene,show,title,face,qr]=await Promise.all(['portrait.webp','show.webp','title.webp','cast'+r.id+'.webp','quiz.png'].map(loadArt));
+  const [cover,face,mate]=await Promise.all(['cover.jpg','cast'+r.id+'.webp','cast'+p.buddy+'.webp'].map(loadArt));
   const c=document.createElement('canvas');c.width=1080;c.height=1536;
   const g=c.getContext('2d'), ink='#141232', paper='#fff4d8';
   function box(x,y,w,h,r,color){
@@ -213,11 +213,16 @@ async function poster(r){
    g.fillText(line,x,y);
   }
   g.fillStyle='#0d155f';g.fillRect(0,0,1080,1536);
-  const sy=scene.naturalHeight/1752;
-  g.drawImage(scene,0,0,scene.naturalWidth,660*sy,0,0,1080,800);
-  g.drawImage(scene,0,400*sy,scene.naturalWidth,430*sy,0,692,1080,1150);
-  const shade=g.createLinearGradient(0,1400,0,1536);shade.addColorStop(0,'rgba(12,14,59,0)');shade.addColorStop(1,'#0a0e47');g.fillStyle=shade;g.fillRect(0,1400,1080,136);
-  g.drawImage(show,354,32,372,70);g.drawImage(title,242,106,596,298);
+  const band=cover.naturalHeight*.333;
+  // The heading occupies the upper third of the supplied poster.
+  g.drawImage(cover,0,0,cover.naturalWidth,band,60,0,960,426);
+  const edges=g.createLinearGradient(60,0,1020,0);
+  edges.addColorStop(0,'#0d155f');edges.addColorStop(.08,'rgba(13,21,95,0)');
+  edges.addColorStop(.92,'rgba(13,21,95,0)');edges.addColorStop(1,'#0d155f');
+  g.fillStyle=edges;g.fillRect(60,0,960,426);
+  const shade=g.createLinearGradient(0,410,0,426);
+  shade.addColorStop(0,'rgba(13,21,95,0)');shade.addColorStop(1,'#0d155f');
+  g.fillStyle=shade;g.fillRect(0,410,1080,16);
   box(62,446,956,1028,64,ink);box(68,452,944,1014,58,'#d89445');box(68,452,944,998,58,paper);
   g.drawImage(face,106,437,330,330);
   words('我的狼人杀人格',708,539,36,750,'center','#4e4594');
@@ -229,13 +234,13 @@ async function poster(r){
   box(121,1124,838,126,26,'#ffe39a');
   words('我的名场面 · '+r.chapter,148,1172,32,800,'left','#754415');
   words(r.highlight,148,1225,36,750,'left',ink,776);
-  words('最佳搭子  /  '+people[p.buddy].name,130,1327,37,850,'left',ink,580);
-  words('扫码测测你是出发团里的谁？',130,1390,36,700,'left','#4a3d88');
-  g.imageSmoothingEnabled=false;g.drawImage(qr,748,1263,180,180);
+  g.drawImage(mate,132,1274,144,144);
+  words('最佳搭子',310,1335,32,750,'left','#4a3d88');
+  words(people[p.buddy].name+'  ·  '+people[p.buddy].style,310,1390,39,850,'left',ink,630);
   words('粉丝自制  ·  仅供娱乐',540,1512,24,600,'center','#fff9ee');
   const src=c.toDataURL('image/png');
   if(!button.isConnected)return;
-  popup('我的人格卡','<img class="cardImg" src="'+src+'" alt="'+p.name+'同款 · '+p.type+'"><p class="foot">手机可长按图片保存，扫码即可参与测试</p><a class="gold download" href="'+src+'" download="'+file+'">'+icon('save')+'下载图片</a>','preview');
- }catch{notify('图片加载失败，请检查网络后重试')}
+  popup('我的人格卡','<img class="cardImg" src="'+src+'" alt="'+p.name+'同款 · '+p.type+'"><p class="foot">长按图片即可保存到相册</p><a class="gold download" href="'+src+'" download="'+file+'">'+icon('save')+'下载图片</a>','preview');
+ }catch{notify('人格卡生成失败，请重试')}
  finally{button.disabled=false}
 }

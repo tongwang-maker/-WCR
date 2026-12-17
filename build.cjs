@@ -10,7 +10,7 @@ const art = name => read('art/' + name);
 
 async function build() {
   const assets = {};
-  // PNG keeps transparent edges. The two full-bleed backgrounds are opaque.
+  // PNG keeps transparent edges. The original poster stays at its 3:4 aspect ratio.
   async function image(name, width, isScene = false) {
     const pic = sharp(art(name)).resize({ width, withoutEnlargement: true });
     const encoded = isScene
@@ -20,16 +20,13 @@ async function build() {
   }
   const faces = [...Array.from({length: 7}, (_, id) => 'cast' + id + '.webp'), 'p7.webp'];
   await Promise.all([
-    image('icon.png', 48), image('show.webp', 468), image('title.webp', 708),
-    image('portrait.webp', 830, true), image('wide.webp', 1280, true),
-    ...faces.map(name => image(name, name === 'p7.webp' ? 224 : 270))
+    image('icon.png', 48), image('cover.jpg', 828, true),
+    ...faces.map(name => image(name, name === 'p7.webp' ? 172 : 218))
   ]);
   const sprites = Object.fromEntries(faces.map(name => [name, assets[name]]));
-  sprites['quiz.png'] = asURL('image/png', art('quiz.png'));
   const fields = {
-    preview: asURL('image/jpeg', await sharp(art('portrait.webp')).resize(160).jpeg({quality: 48, mozjpeg: true}).toBuffer()),
-    icon: assets['icon.png'], show: assets['show.webp'], title: assets['title.webp'],
-    portrait: assets['portrait.webp'], wide: assets['wide.webp'],
+    preview: asURL('image/jpeg', await sharp(art('cover.jpg')).resize(360).jpeg({quality: 61, mozjpeg: true}).toBuffer()),
+    icon: assets['icon.png'], cover: assets['cover.jpg'],
     styles: text('main.css'), sprites: JSON.stringify(sprites),
     quiz: text('quiz.js'), app: text('main.js')
   };
