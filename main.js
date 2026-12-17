@@ -1,7 +1,12 @@
 'use strict';
 const $ = s=>document.querySelector(s);
 const icon = id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
-const avatar = id=>'<img alt="" class="avatar" src="art/'+(id===7?'p7':'cast'+id)+'.webp">';
+// Cached copies of the original HTML still use separate files.
+const artSrc = file => window.quizArt ? window.quizArt[file] : 'art/'+file;
+const avatar = id=>'<img alt="" class="avatar" src="'+artSrc((id===7?'p7':'cast'+id)+'.webp')+'">';
+document.body.classList.remove('loading');
+$('#start span').textContent='开始测试';
+for (const button of document.querySelectorAll('button[disabled]')) button.disabled=false;
 const main=$('#main'), home=main.innerHTML, dialog=$('#modal'), sound=$('#sound');
 const quizUrl='https://tongwang-maker.github.io/-WCR/';
 let picks=[], step=0, busy=false, hideToast;
@@ -172,7 +177,7 @@ init();
 
 function loadArt(path){
  return new Promise((resolve,reject)=>{
-  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src='art/'+path;
+  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=artSrc(path);
  });
 }
 async function poster(r){
@@ -208,8 +213,9 @@ async function poster(r){
    g.fillText(line,x,y);
   }
   g.fillStyle='#0d155f';g.fillRect(0,0,1080,1536);
-  g.drawImage(scene,0,0,898,660,0,0,1080,800);
-  g.drawImage(scene,0,400,898,430,0,692,1080,1150);
+  const sy=scene.naturalHeight/1752;
+  g.drawImage(scene,0,0,scene.naturalWidth,660*sy,0,0,1080,800);
+  g.drawImage(scene,0,400*sy,scene.naturalWidth,430*sy,0,692,1080,1150);
   const shade=g.createLinearGradient(0,1400,0,1536);shade.addColorStop(0,'rgba(12,14,59,0)');shade.addColorStop(1,'#0a0e47');g.fillStyle=shade;g.fillRect(0,1400,1080,136);
   g.drawImage(show,354,32,372,70);g.drawImage(title,242,106,596,298);
   box(62,446,956,1028,64,ink);box(68,452,944,1014,58,'#d89445');box(68,452,944,998,58,paper);
