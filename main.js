@@ -3,20 +3,75 @@ const $ = s=>document.querySelector(s);
 const icon = id=>'<svg aria-hidden="true"><use href="#'+id+'"/></svg>';
 // Cached copies of the original HTML still use separate files.
 const artSrc = file => window.quizArt ? window.quizArt[file] : 'art/'+file;
-const avatar = id=>'<img alt="" class="avatar" src="'+artSrc((id===7?'p7':'cast'+id)+'.webp')+'">';
+const faceFile = id => (id===7 ? 'p7' : 'cast'+id)+'.webp';
+const avatar = id => {
+ const file=faceFile(id);
+ return '<img alt="" class="avatar" data-art="'+file+'" src="'+artSrc(file)+'">';
+};
+const main=$('#main'), dialog=$('#modal'), sound=$('#sound');
 $('#start span').textContent='开始测试';
 for (const button of document.querySelectorAll('button[disabled]')) button.disabled=false;
-const main=$('#main'), dialog=$('#modal'), sound=$('#sound');
-let home=main.innerHTML;
-function upgradeCover(src){
- const img=new Image();
- img.onload=()=>{
-  window.quizArt['cover.jpg']=src;
-  const hero=$('.hero');
-  if(hero){hero.src=src;home=main.innerHTML}
- };
- img.src=src;
+const home=main.innerHTML;
+
+// All screens work from the inline previews. Upgrade at most two visible or
+// upcoming pictures at once, without making navigation wait for the network.
+const sources=window.quizSources || {};
+const inFlight=new Set(), retryAt=new Map();
+let wanted=[];
+function refreshArt(){
+ const next=new Set();
+ const collect=root=>root.querySelectorAll('img[data-art]').forEach(el=>next.add(el.dataset.art));
+ if(dialog.open)collect(dialog);
+ collect(main);
+ if(document.body.dataset.screen==='quiz' && step+1<scenes.length){
+  next.add(faceFile(scenes[step+1].art));
+ }
+ if(document.body.dataset.screen==='result')next.add('cover.jpg');
+ wanted=[...next];
+ pumpArt();
 }
+function pumpArt(){
+ while(inFlight.size<2 && wanted.length){
+  const file=wanted.shift();
+  if(!sources[file] || inFlight.has(file) || retryAt.get(file)>Date.now())continue;
+  inFlight.add(file);
+  upgradeArt(file).catch(()=>{
+   retryAt.set(file,Date.now()+15000);
+  }).finally(()=>{
+   inFlight.delete(file);
+   pumpArt();
+  });
+ }
+}
+async function upgradeArt(file){
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),file==='cover.jpg'?45000:15000);
+ try{
+  for(const url of sources[file]){
+   let src;
+   try{
+    const response=await fetch(url,{signal:controller.signal,priority:'low'});
+    if(!response.ok)continue;
+    src=URL.createObjectURL(await response.blob());
+    await decodeArt(src);
+   }catch(error){
+    if(src)URL.revokeObjectURL(src);
+    if(controller.signal.aborted)throw error;
+    continue; // The next candidate can still work if AVIF failed.
+   }
+   // Keep one decoded source per file for navigation and offline canvas export.
+   window.quizArt[file]=src;
+   delete sources[file];
+   document.querySelectorAll('img[data-art]').forEach(el=>{
+    if(el.dataset.art===file)el.src=src;
+   });
+   return;
+  }
+  throw new Error('No compatible image');
+ }finally{clearTimeout(timer)}
+}
+window.addEventListener('online',()=>{retryAt.clear();refreshArt()});
+dialog.addEventListener('close',refreshArt);
 let picks=[], step=0, busy=false, hideToast;
 const reduced=window.matchMedia('(prefers-reduced-motion:reduce)');
 const preferenceKey='wolf-s4-session-v1';
@@ -72,6 +127,7 @@ function render(screen,html){
  window.scrollTo(0,0);
  const heading=main.querySelector('[tabindex="-1"]');
  if(heading) heading.focus({preventScroll:true});
+ refreshArt();
  try{
  if(screen==='home'){
   if($('.hero'))$('.hero').src=artSrc('cover.jpg');
@@ -135,6 +191,7 @@ function popup(title,html,extra=''){
  $('.close').onclick=()=>dialog.close();
  if(!dialog.open)dialog.showModal();
  dialog.scrollTop=0;
+ refreshArt();
 }
 dialog.onclick=e=>{
  const box=dialog.getBoundingClientRect();
@@ -174,10 +231,11 @@ function init(){
  }catch{}
 }
 init();
+refreshArt();
 
-function loadArt(path){
+function decodeArt(src){
  return new Promise((resolve,reject)=>{
-  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=artSrc(path);
+  const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src;
  });
 }
 async function poster(r){
@@ -186,7 +244,7 @@ async function poster(r){
  if(button.disabled)return;
  button.disabled=true;
  try{
-  const [cover,face,mate]=await Promise.all(['cover.jpg','cast'+r.id+'.webp','cast'+p.buddy+'.webp'].map(loadArt));
+  const [cover,face,mate]=await Promise.all(['cover.jpg',faceFile(r.id),faceFile(p.buddy)].map(path=>decodeArt(artSrc(path))));
   const c=document.createElement('canvas');c.width=1080;c.height=1536;
   const g=c.getContext('2d'), ink='#141232', paper='#fff4d8';
   function box(x,y,w,h,r,color){

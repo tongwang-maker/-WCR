@@ -10,7 +10,7 @@
 <meta property="og:url" content="https://tongwang-maker.github.io/-WCR/">
 <meta property="og:title" content="笨蛋狼人杀人格测试 · 你是出发团里的谁？">
 <meta property="og:description" content="从认错老板到玉米暗号，重回《现在就出发第四季》经典名场面。8 道题，测出你的同款人格！">
-<meta property="og:image" content="https://tongwang-maker.github.io/-WCR/art/cover.jpg">
+<meta property="og:image" content="https://tongwang-maker.github.io/-WCR/{{social}}">
 <link rel="icon" href="{{icon}}">
 <style>{{styles}}</style>
 </head>
@@ -33,7 +33,7 @@
 </header>
 <main id="main">
 <section class="home">
-<h1 class="cover"><img class="hero" width="1440" height="1920" src="{{preview}}" alt="《现在就出发第四季》笨蛋狼人杀人格测试，8 道题测出你是出发团里的谁"></h1>
+<h1 class="cover"><img class="hero" data-art="cover.jpg" width="1440" height="1920" src="{{preview}}" alt="《现在就出发第四季》笨蛋狼人杀人格测试，8 道题测出你是出发团里的谁"></h1>
 <div class="play">
 <p class="tagline">测测你是出发团里的谁？</p>
 <button id="start" disabled class="big gold"><svg><use href="#paw"/></svg><span>准备中…</span></button>
@@ -49,10 +49,10 @@
 <script>
 // Show the full composition early, without waiting for the high-resolution copy.
 window.quizArt = {"cover.jpg":document.querySelector('.hero').src, ...{{sprites}}};
+window.quizSources = {{sources}};
 document.documentElement.style.setProperty('--scene-bg','url("'+window.quizArt['cover.jpg']+'")');
 </script>
 <script>{{quiz}}</script>
 <script>{{app}}</script>
-<script>upgradeCover('{{cover}}');</script>
 </body>
 </html>
